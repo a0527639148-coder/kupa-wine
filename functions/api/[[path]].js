@@ -21,9 +21,10 @@ export async function onRequest({request,env,params}) {
       const name=typeof username==='string'?username.trim():email;
       if(typeof name!=='string'||typeof password!=='string')return json({error:'פרטי כניסה חסרים'},400);
       const legacy=name.includes('@');
-      const {res,data}=await upstream(legacy?'/auth/v1/token?grant_type=password':'/functions/v1/kupa-login',{method:'POST',body:JSON.stringify(legacy?{email:name,password}:{username:name,password,code})});
+      const {res,data}=await upstream(legacy?'/auth/v1/token?grant_type=password':'/functions/v1/kupa-login?app=wine',{method:'POST',body:JSON.stringify(legacy?{email:name,password}:{username:name,password,code})});
       if(res.ok&&data?.guest)return json({guest:true},200,{'Set-Cookie':cookie('kw_session','',0)});
       if(!res.ok||!data?.access_token)return json({error:'ההתחברות נכשלה'},401);
+      if(data.role==='seller'){const seller=await upstream('/rest/v1/rpc/kupa_wine_seller_status',{method:'POST',body:'{}'},data.access_token);if(!seller.res.ok||seller.data!==true)return json({error:'אין הרשאה'},403);return json({ok:true,role:'seller'},200,{'Set-Cookie':cookie('kw_session',data.access_token,3600)});}
       const check=await upstream('/rest/v1/kupa_wine_admins?select=user_id',{method:'GET'},data.access_token);
       if(!check.res.ok||!check.data?.length)return json({error:'אין הרשאה למערכת זו'},403);
       return json({ok:true},200,{'Set-Cookie':cookie('kw_session',data.access_token,Math.min(data.expires_in||3600,3600))});
@@ -33,8 +34,9 @@ export async function onRequest({request,env,params}) {
     if(!token)return json({error:'נדרשת התחברות'},401);
     if(path[0]==='session'&&method==='GET'){
       const {res,data}=await upstream('/rest/v1/kupa_wine_admins?select=user_id',{},token);
-      return res.ok&&data?.length?json({ok:true}):json({error:'נדרשת התחברות'},401);
+      if(res.ok&&data?.length)return json({ok:true});const seller=await upstream('/rest/v1/rpc/kupa_wine_seller_status',{method:'POST',body:'{}'},token);return seller.res.ok&&seller.data===true?json({ok:true,role:'seller'}):json({error:'נדרשת התחברות'},401);
     }
+    if(path[0]==='seller'&&['snapshot','pay','deliver'].includes(path[1])&&method==='POST'){const {res,data}=await upstream('/rest/v1/rpc/kupa_wine_seller_'+path[1],{method:'POST',body:JSON.stringify(await request.json())},token);return json(res.ok?data:{error:data?.message||'הפעולה נכשלה'},res.ok?200:res.status);}
     if(path[0]==='rpc'&&rpcs.has(path[1])&&method==='POST'){
       const {res,data}=await upstream('/rest/v1/rpc/kupa_wine_'+path[1],{method:'POST',body:JSON.stringify(await request.json())},token);
       return json(res.ok?data:{error:data?.message||'הפעולה נכשלה'},res.ok?200:res.status);
