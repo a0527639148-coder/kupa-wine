@@ -22,6 +22,7 @@ export async function onRequest({request,env,params}) {
       if(typeof name!=='string'||typeof password!=='string')return json({error:'פרטי כניסה חסרים'},400);
       const legacy=name.includes('@');
       const {res,data}=await upstream(legacy?'/auth/v1/token?grant_type=password':'/functions/v1/kupa-login',{method:'POST',body:JSON.stringify(legacy?{email:name,password}:{username:name,password,code})});
+      if(res.ok&&data?.guest)return json({guest:true},200,{'Set-Cookie':cookie('kw_session','',0)});
       if(!res.ok||!data?.access_token)return json({error:'ההתחברות נכשלה'},401);
       const check=await upstream('/rest/v1/kupa_wine_admins?select=user_id',{method:'GET'},data.access_token);
       if(!check.res.ok||!check.data?.length)return json({error:'אין הרשאה למערכת זו'},403);
