@@ -17,9 +17,11 @@ export async function onRequest({request,env,params}) {
   };
   try{
     if(path[0]==='login'&&method==='POST'){
-      const {email,password}=await request.json();
-      if(typeof email!=='string'||typeof password!=='string')return json({error:'פרטי כניסה חסרים'},400);
-      const {res,data}=await upstream('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+      const {username,email,password,code}=await request.json();
+      const name=typeof username==='string'?username.trim():email;
+      if(typeof name!=='string'||typeof password!=='string')return json({error:'פרטי כניסה חסרים'},400);
+      const legacy=name.includes('@');
+      const {res,data}=await upstream(legacy?'/auth/v1/token?grant_type=password':'/functions/v1/kupa-login',{method:'POST',body:JSON.stringify(legacy?{email:name,password}:{username:name,password,code})});
       if(!res.ok||!data?.access_token)return json({error:'ההתחברות נכשלה'},401);
       const check=await upstream('/rest/v1/kupa_wine_admins?select=user_id',{method:'GET'},data.access_token);
       if(!check.res.ok||!check.data?.length)return json({error:'אין הרשאה למערכת זו'},403);
