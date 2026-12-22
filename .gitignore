@@ -1,0 +1,7 @@
+node_modules/
+.dev.vars
+.env*
+
+# Generated at build time
+public/admin/app.js
+public/admin/bootstrap.rtl.min.css

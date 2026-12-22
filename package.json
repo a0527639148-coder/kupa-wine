@@ -1,0 +1,19 @@
+{
+  "name": "kupa-wine",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "mkdir -p public/admin && cp node_modules/bootstrap/dist/css/bootstrap.rtl.min.css public/admin/ && esbuild src/app.js --bundle --format=esm --minify --outfile=public/admin/app.js",
+    "test": "node --check src/app.js && node --test tests/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "bootstrap": "5.3.8",
+    "esbuild": "0.27.3",
+    "exceljs": "4.4.0"
+  }
+}
